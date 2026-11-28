@@ -1,0 +1,14 @@
+{
+  "1546676470053601462": {
+    "serverName": "« Group |  EXPLOSIVE 971 »",
+    "template": "أهلاً بك {user} في سيرفر {server}!",
+    "subtext": "نورتنا",
+    "dm": "{user} تو ما نور السيرفر",
+    "color": "DC143C",
+    "channelId": "1549392045196574731",
+    "image": "welcome.gif",
+    "welcomeEnabled": true,
+    "dmEnabled": true,
+    "dmImageEnabled": false
+  }
+}
