@@ -38,6 +38,7 @@ async function readRemote(botName) {
       },
       signal: AbortSignal.timeout(10000)
     });
+    if (res.status === 404) return null;
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     const parsed = JSON.parse(Buffer.from(json.content, 'base64').toString('utf8'));
