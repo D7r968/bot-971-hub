@@ -11,6 +11,23 @@ const state = new Map();
 
 app.get('/', (_req, res) => res.json({ status: 'ok', hub: '971', bots: 4 }));
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+app.get('/diag', async (_req, res) => {
+  const out = {};
+  for (const [name, url, token] of [
+    ['gateway', 'https://discord.com/api/v10/gateway', ''],
+    ['gatewayBot', 'https://discord.com/api/v10/gateway/bot', process.env.TICKET_TOKEN || '']
+  ]) {
+    try {
+      const r = await fetch(url, {
+        headers: token ? { Authorization: 'Bot ' + token } : {},
+        signal: AbortSignal.timeout(15000)
+      });
+      const body = await r.text();
+      out[name] = { status: r.status, retryAfter: r.headers.get('retry-after'), body: body.slice(0, 400) };
+    } catch (e) { out[name] = { error: e.message }; }
+  }
+  res.json(out);
+});
 app.get('/status', (_req, res) => {
   const out = {};
   for (const [key, s] of state) {
