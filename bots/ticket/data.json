@@ -1,0 +1,13 @@
+{
+  "counter": 5,
+  "tickets": {
+    "1573702227510567032": {
+      "guildId": "1573495977220767784",
+      "ownerId": "1516575788101533789",
+      "number": 5,
+      "type": "inquiry",
+      "createdAt": 1795270273777,
+      "claimedBy": null
+    }
+  }
+}
