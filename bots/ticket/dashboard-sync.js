@@ -1,9 +1,13 @@
 'use strict';
 
-// يقرأ إعدادات البوت من لوحة التحكم كل ٣٠ ثانية ويطبّقها على الكائن الموجود
+// يقرأ إعدادات البوت من GitHub (أو من اللوحة لو DASHBOARD_URL مضبوط) ويطبّقها
 // بدون إعادة نشر — البوتات تستخدم نفس كائن config في كل الأحداث.
 
 const DASHBOARD_URL = String(process.env.DASHBOARD_URL || '').trim().replace(/\/+$/, '');
+const GH_TOKEN = String(process.env.GH_TOKEN || '').trim();
+const GH_REPO = String(process.env.GH_REPO || '').trim();
+const GH_OWNER = String(process.env.GH_OWNER || 'D7r968').trim();
+const GH_URL = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/settings.json`;
 const POLL_MS = Math.max(5000, Number(process.env.DASHBOARD_POLL_MS) || 30000);
 
 function deepMerge(target, source) {
@@ -18,22 +22,42 @@ function deepMerge(target, source) {
   return target;
 }
 
+async function readRemote(botName) {
+  if (DASHBOARD_URL) {
+    const res = await fetch(`${DASHBOARD_URL}/api/settings/${botName}`, { signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  }
+  if (GH_TOKEN && GH_REPO) {
+    const res = await fetch(GH_URL, {
+      headers: {
+        Authorization: `Bearer ${GH_TOKEN}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'bot-sync',
+        'X-GitHub-Api-Version': '2022-11-28'
+      },
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const parsed = JSON.parse(Buffer.from(json.content, 'base64').toString('utf8'));
+    return parsed.settings || parsed;
+  }
+  return null;
+}
+
 async function start(botName, config, allowedKeys, onApply) {
-  if (!DASHBOARD_URL) {
-    console.log('[dashboard] DASHBOARD_URL غير مضبوط — الإعدادات محلية فقط');
+  if (!DASHBOARD_URL && !GH_TOKEN) {
+    console.log('[dashboard] مفيش مصدر إعدادات — الإعدادات محلية فقط');
     return null;
   }
 
-  const url = `${DASHBOARD_URL}/api/settings/${botName}`;
   let lastHash = '';
 
   async function poll() {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const remote = await res.json();
+      const remote = await readRemote(botName);
       if (!remote || typeof remote !== 'object') return;
-
       const hash = JSON.stringify(remote);
       if (hash === lastHash) return;
 
@@ -54,7 +78,7 @@ async function start(botName, config, allowedKeys, onApply) {
 
       if (typeof onApply === 'function') onApply(remote, config);
       lastHash = hash;
-      if (changed) console.log(`[dashboard] ✅ تم تطبيق إعدادات جديدة من اللوحة (${botName})`);
+      if (changed) console.log(`[dashboard] ✅ تم تطبيق إعدادات جديدة (${botName})`);
     } catch (err) {
       console.error('[dashboard] فشل جلب الإعدادات:', err.message);
     }
