@@ -1,6 +1,7 @@
 'use strict';
 /* مشغّل موحّد لكل بوتات 971 في خدمة واحدة — يمنع تجاوز حد المجاني */
 const { spawn } = require('child_process');
+const http = require('http');
 const path = require('path');
 const express = require('express');
 
@@ -11,6 +12,25 @@ const state = new Map();
 
 app.get('/', (_req, res) => res.json({ status: 'ok', hub: '971', bots: 4 }));
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+
+// اللوحات تستدعي /control/* عبر BOT_HEALTH — نوجّهها للبوت المناسب داخل نفس الخدمة
+function proxyTo(port) {
+  return (req, res) => {
+    const opts = {
+      hostname: '127.0.0.1', port, path: req.url || '/', method: req.method,
+      headers: { ...req.headers, host: '127.0.0.1:' + port }
+    };
+    const p = http.request(opts, (pr) => {
+      res.writeHead(pr.statusCode || 502, pr.headers);
+      pr.pipe(res);
+    });
+    p.on('error', (e) => { res.writeHead(502, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: e.message })); });
+    req.pipe(p);
+  };
+}
+app.use('/ticket', proxyTo(3102));
+app.use('/security', proxyTo(3103));
+
 app.get('/diag', async (_req, res) => {
   const out = {};
   for (const [name, url, token] of [
@@ -60,7 +80,8 @@ function childEnv(bot) {
   if (bot.control) {
     env.CLIENT_ID = String(process.env.CLIENT_ID || '').trim();
     env.DASHBOARD_LOG_TOKEN = String(process.env.DASHBOARD_LOG_TOKEN || '').trim();
-    env.DASHBOARD_URL = String(process.env.DASHBOARD_URL || '').trim();
+    // ما نمرّر DASHBOARD_URL عشان البوت يقرأ الإعدادات من GitHub بدل ما يوقظ اللوحة
+    delete env.DASHBOARD_URL;
   }
   return env;
 }
