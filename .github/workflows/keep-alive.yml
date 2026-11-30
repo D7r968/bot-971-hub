@@ -1,0 +1,24 @@
+name: 971 keep-alive
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: 971-keep-alive
+  cancel-in-progress: true
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Ensure 971 services are alive
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_WATCHDOG_CONFIG: ${{ secrets.RENDER_WATCHDOG_CONFIG }}
+        run: node watchdog.js
